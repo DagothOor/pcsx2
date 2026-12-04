@@ -270,7 +270,7 @@ endif()
 
 list(APPEND PCSX2_DEFS
 	"$<$<CONFIG:Debug>:PCSX2_DEVBUILD;PCSX2_DEBUG;_DEBUG>"
-	"$<$<CONFIG:Devel>:PCSX2_DEVBUILD;_DEVEL>")
+	"$<$<CONFIG:Devel>:PCSX2_DEVBUILD;_DEVEL>" "$<$<CONFIG:RelWithDebInfo>:PCSX2_DEVBUILD>")
 
 if (USE_ASAN)
 	add_compile_options(-fsanitize=address)
