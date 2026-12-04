@@ -59,6 +59,13 @@ jobs:
         shell: cmd
         run: cmake --install build --config Devel --prefix "%CD%\bin"
 
+      - name: Copy missing runtime DLLs
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path build -Recurse -Filter WinPixEventRuntime.dll |
+            Select-Object -First 1 |
+            ForEach-Object { Copy-Item $_.FullName bin\; Write-Host "copied $($_.FullName)" }
+
       - name: Pack
         shell: pwsh
         run: Compress-Archive -Path bin/* -DestinationPath pcsx2-devel-win64.zip
