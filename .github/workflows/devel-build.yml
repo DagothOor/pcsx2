@@ -1,0 +1,79 @@
+name: Devel build (with debugger)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deps:
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache dependencies
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: deps-${{ hashFiles('.github/workflows/scripts/windows/build-dependencies.bat', '.github/workflows/scripts/common/*.patch') }}
+
+      - name: Build dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        shell: cmd
+        env:
+          DEBUG: 0
+        run: .github/workflows/scripts/windows/build-dependencies.bat
+
+  build:
+    needs: deps
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore dependencies
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: deps-${{ hashFiles('.github/workflows/scripts/windows/build-dependencies.bat', '.github/workflows/scripts/common/*.patch') }}
+          fail-on-cache-miss: true
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure
+        shell: cmd
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Devel -DQT_BUILD=ON -DENABLE_TESTS=OFF -DDISABLE_ADVANCE_SIMD=ON "-DCMAKE_PREFIX_PATH=%CD%\deps"
+
+      - name: Build
+        shell: cmd
+        run: cmake --build build --parallel
+
+      - name: Install into bin
+        shell: cmd
+        run: cmake --install build --config Devel --prefix "%CD%\bin"
+
+      - name: Pack
+        shell: pwsh
+        run: Compress-Archive -Path bin/* -DestinationPath pcsx2-devel-win64.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcsx2-devel-win64
+          path: pcsx2-devel-win64.zip
+
+      - name: Publish to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: devel-build
+          name: Devel build
+          body: Сборка PCSX2 с отладчиком (CMAKE_BUILD_TYPE=Devel).
+          files: pcsx2-devel-win64.zip
+          fail_on_unmatched_files: true
